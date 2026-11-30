@@ -15,30 +15,42 @@
 <footer class="footer"><div class="script">Lots of love &amp; little blessings</div><p>Made with love for Pranjul's first birthday ♡</p></footer></div>
 <button class="music" id="music" type="button" aria-pressed="false">♫ Tap for Birthday Music</button>
 <script>const target=new Date(2026,11,5,0,0,0).getTime();function tick(){let d=Math.max(0,target-Date.now());const vals=[Math.floor(d/86400000),Math.floor(d/3600000)%24,Math.floor(d/60000)%60,Math.floor(d/1000)%60];['days','hours','minutes','seconds'].forEach((id,i)=>document.getElementById(id).textContent=String(vals[i]).padStart(2,'0'));}tick();setInterval(tick,1000);
-let ctx=null,playing=false,loop=null,started=false;
+let ctx=null,playing=false,loop=null,started=false,scheduledUntil=0;
 const btn=document.getElementById('music');
 const melody=[[392,.32],[392,.32],[440,.64],[392,.64],[523,.64],[494,.95],[392,.32],[392,.32],[440,.64],[392,.64],[587,.64],[523,.95],[392,.32],[392,.32],[784,.64],[659,.64],[523,.64],[494,.64],[440,.95],[698,.32],[698,.32],[659,.64],[523,.64],[587,.64],[523,1.1]];
 const chords=[[196,261.6,329.6],[174.6,220,261.6],[130.8,164.8,196],[146.8,185,220]];
-function playSong(){
+function scheduleSong(){
  if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();
- ctx.resume();
- const start=ctx.currentTime+.08;let t=start;
+ const start=Math.max(ctx.currentTime+.08,scheduledUntil);let t=start;
  melody.forEach(([hz,d],i)=>{
    const o=ctx.createOscillator(),g=ctx.createGain(),harm=ctx.createOscillator(),hg=ctx.createGain();
    o.type='triangle';o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.095,t+.035);g.gain.setValueAtTime(.095,t+d*.7);g.gain.exponentialRampToValueAtTime(.0001,t+d);
    harm.type='sine';harm.frequency.value=hz*2;hg.gain.setValueAtTime(.0001,t);hg.gain.exponentialRampToValueAtTime(.018,t+.04);hg.gain.exponentialRampToValueAtTime(.0001,t+d);
    o.connect(g);g.connect(ctx.destination);harm.connect(hg);hg.connect(ctx.destination);o.start(t);harm.start(t);o.stop(t+d);harm.stop(t+d);t+=d+.035;
-   if(i%6===0){const chord=chords[Math.floor(i/6)%chords.length];chord.forEach((n,j)=>{const a=ctx.createOscillator(),v=ctx.createGain();a.type='sine';a.frequency.value=n;v.gain.setValueAtTime(.0001,t-.12);v.gain.exponentialRampToValueAtTime(.018,t);v.gain.exponentialRampToValueAtTime(.0001,t+1.7);a.connect(v);v.connect(ctx.destination);a.start(t-.12);a.stop(t+1.7);});}
+   if(i%6===0){chords[Math.floor(i/6)%chords.length].forEach(n=>{const a=ctx.createOscillator(),v=ctx.createGain();a.type='sine';a.frequency.value=n;v.gain.setValueAtTime(.0001,t-.12);v.gain.exponentialRampToValueAtTime(.018,t);v.gain.exponentialRampToValueAtTime(.0001,t+1.7);a.connect(v);v.connect(ctx.destination);a.start(t-.12);a.stop(t+1.7);});}
  });
- return (t-start)*1000+500;
+ scheduledUntil=t;return (t-start)*1000+500;
 }
-function startMusic(){
+async function startMusic(){
  if(playing)return;
- playing=true;started=true;btn.textContent='Ⅱ Pause Music';btn.setAttribute('aria-pressed','true');
- const duration=playSong();loop=setTimeout(()=>{if(playing){playing=false;startMusic();}},duration);
+ try{
+   if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();
+   await ctx.resume();
+   playing=true;started=true;btn.textContent='Ⅱ Pause Music';btn.setAttribute('aria-pressed','true');
+   const duration=scheduleSong();
+   clearTimeout(loop);
+   loop=setTimeout(()=>{if(playing)startMusic();},duration);
+ }catch(e){btn.textContent='♫ Tap to Play Birthday Music';}
 }
-function stopMusic(){playing=false;clearTimeout(loop);if(ctx)ctx.suspend();btn.textContent='♫ Play Birthday Music';btn.setAttribute('aria-pressed','false');}
+function stopMusic(){
+ playing=false;clearTimeout(loop);if(ctx)ctx.suspend();
+ btn.textContent='♫ Play Birthday Music';btn.setAttribute('aria-pressed','false');
+}
 btn.addEventListener('click',()=>playing?stopMusic():startMusic());
-window.addEventListener('pointerdown',()=>{if(!started)startMusic();},{once:true,passive:true});
-window.addEventListener('load',()=>{try{startMusic();}catch(e){btn.textContent='♫ Tap for Birthday Music';}});
+// Browsers block audible autoplay until the visitor interacts with the page.
+// Retry on the first tap, click, or key press anywhere on the page.
+function firstInteraction(){if(!started)startMusic();}
+window.addEventListener('pointerdown',firstInteraction,{once:true,passive:true});
+window.addEventListener('keydown',firstInteraction,{once:true});
+window.addEventListener('load',()=>{startMusic();});
 const symbols=['✦','✧','★','❋'];setInterval(()=>{let e=document.createElement('span');e.className='spark';e.textContent=symbols[Math.floor(Math.random()*symbols.length)];e.style.left=Math.random()*100+'vw';e.style.fontSize=(10+Math.random()*13)+'px';let d=5+Math.random()*5;e.style.animationDuration=d+'s';document.body.appendChild(e);setTimeout(()=>e.remove(),d*1000)},650);</script></body></html>
